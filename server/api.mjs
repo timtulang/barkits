@@ -4,6 +4,7 @@ import { HttpError, json } from './http.mjs';
 import { identity } from './identity.mjs';
 import { shared } from './shared.mjs';
 import { account } from './account.mjs';
+import { circles } from './circles.mjs';
 import { rateLimiter } from './rate-limit.mjs';
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -41,6 +42,9 @@ export function createApi(config) {
       if (method === 'POST' && pathname === '/api/session/logout') return await auth.logout(request);
       if (method === 'POST' && pathname === '/api/account/profile') return await auth.saveProfile(request, limits);
       if (pathname.startsWith('/api/account/')) return await account(config.sql, auth.getSession(request), request, pathname, limits);
+      if (pathname === '/api/circles' || pathname.startsWith('/api/circles/')) {
+        return await circles(config.sql, auth.getSession(request), request, pathname.split('/').slice(3), limits);
+      }
       if (pathname === '/api/shared' || pathname.startsWith('/api/shared/')) {
         const parts = pathname.split('/').slice(3);
         if (method === 'GET' && parts.length && !uuid.test(parts[0])) throw new HttpError(404, 'Couldn’t find this shared meetup.');

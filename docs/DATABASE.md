@@ -84,6 +84,8 @@ Session-bound functions provide paginated lists (50 circles), rosters (at most 1
 
 Account deletion removes nonowner circle memberships. A database guard blocks deletion while the account owns circles, preserving groups and rolling back any meetup changes from the attempted account deletion. The next UI slice must expose this requirement and circle deletion before live enablement. Circle deletion removes its memberships, without deleting users or their meetups. Local verification: `db/test-circles.sql`; never run its fixtures against the shared live database.
 
+The authenticated API uses `GET /api/circles?offset=0` and `GET /api/circles/:id`. Allowlisted mutations use `POST /api/circles/create` with `[request_id,name]`, `/rename` with `[id,revision,name]`, and `/delete` with `[id,revision]`. The backend binds the acting session separately; caller-supplied roles or account IDs are never mutation arguments. Existing read/create/write quotas, IP budgets, origin/CSRF protection and body limits apply. Permission failures return 403, stale changes 409, and an inaccessible/missing circle read 404. Creation retries reuse the same UUID and name; rename retries with unchanged text return the current revision. Deletion requires the current revision and explicit caller action; a missing circle does not return a misleading deletion confirmation.
+
 ## Backup and recovery
 
 - Before changing an existing environment, capture a Neon restore point within its retention window or create a restricted backup outside the repository. Run `node db/cli.mjs backup > "$backup_file"` after setting a private umask. The dump contains the Barkits schemas and their data. Keep retained backups in private persistent storage; `/tmp` is only temporary staging.
