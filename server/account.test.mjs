@@ -13,9 +13,12 @@ function fixture(failure) {
       if(query.includes('consume_account_quota')){if(params[0]!==digest)throw Object.assign(new Error('Expired'),{code:'28000'});return [{retry_after:0}];}
       calls.push({query,params});if(failure)throw failure;return [{value:{revision:1}}];
     }}});
-  const request=(path,body,headers={})=>handle(new Request(origin+path,{method:body===undefined?'GET':'POST',
-    headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json','x-vercel-forwarded-for':'192.0.2.10',...headers},
-    body:body===undefined?undefined:JSON.stringify(body)}));
+  const request=(path,body,headers={})=>{
+    const requestHeaders=new Headers({Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json','x-vercel-forwarded-for':'192.0.2.10',...headers});
+    if(headers.Authorization===null)requestHeaders.delete('Authorization');
+    return handle(new Request(origin+path,{method:body===undefined?'GET':'POST',headers:requestHeaders,
+      body:body===undefined?undefined:JSON.stringify(body)}));
+  };
   return {calls,request};
 }
 test('settings bind the session and use parameterized authorized SQL',async()=>{
@@ -52,19 +55,30 @@ test('security actions require the acting session and explicit deletion confirma
 test('dashboard validates pagination and binds the acting identity',async()=>{
   const f=fixture();assert.equal((await f.request('/api/account/dashboard?past=true&offset=50')).status,200);
   assert.deepEqual(f.calls[0],{query:'select barkits.account_dashboard($1,$2,$3) as value',params:[digest,true,50]});
-  for(const query of ['offset=-1','offset=1','offset=100050','past=maybe','user_id=victim'])assert.equal((await f.request('/api/account/dashboard?'+query)).status,400);
+  for(const query of ['offset=-1','offset=1','offset=100050','past=maybe','user_id=victim&offset=1'])assert.equal((await f.request('/api/account/dashboard?'+query)).status,400);
 });
 
 test('dashboard accepts Vercel rewrites while preserving pagination validation',async()=>{
   for(const path of ['/api/entry','/api/account/dashboard']){
     const f=fixture();
-    const entry=path+'?__barkits_route=account/dashboard';
+    const entry=path+'?__barkits_route=account/dashboard&path=account/dashboard';
     assert.equal((await f.request(entry+'&past=false&offset=0')).status,200);
     assert.deepEqual(f.calls[0],{query:'select barkits.account_dashboard($1,$2,$3) as value',params:[digest,false,0]});
     assert.equal((await f.request(entry+'&past=true&offset=50')).status,200);
     assert.deepEqual(f.calls[1].params,[digest,true,50]);
-    for(const query of ['offset=1','past=maybe','user_id=victim'])assert.equal((await f.request(entry+'&'+query)).status,400);
+    for(const query of ['offset=1','past=maybe','user_id=victim&offset=1'])assert.equal((await f.request(entry+'&'+query)).status,400);
     assert.equal((await f.request(entry+'&__barkits_route='+'x'.repeat(8192))).status,414);
     assert.equal(f.calls.length,2);
   }
+});
+
+test('dashboard query metadata cannot override the cookie-authenticated account',async()=>{
+  const f=fixture();
+  const path='/api/account/dashboard?past=false&offset=0&path=account/dashboard&user_id=victim&tracking=acceptance';
+  const headers={Authorization:null,Cookie:'__Host-barkits_session='+token};
+  assert.equal((await f.request(path,undefined,headers)).status,200);
+  assert.deepEqual(f.calls[0],{query:'select barkits.account_dashboard($1,$2,$3) as value',params:[digest,false,0]});
+  assert.equal((await f.request(path,undefined,{Authorization:''})).status,401);
+  assert.equal((await f.request(path,undefined,{...headers,Origin:'https://evil.example'})).status,403);
+  assert.equal(f.calls.length,1);
 });

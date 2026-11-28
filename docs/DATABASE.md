@@ -74,6 +74,8 @@ Web session recovery keeps the current account workspace visible on expiration, 
 
 Migration `0012_account_dashboard` adds a member-only active/history dashboard query. It returns at most 50 plans per page, total count and next offset, with deterministic schedule/creation/ID ordering. Outstanding starting-point, nomination, vote, estimate and organizer-review actions derive from stored records for the acting user. Completed meetups may suggest an optional recap. Pagination and account read quotas bound each request; screen refresh/foreground loads stop when unmounted and no polling is added. Dashboard reads never call Maps, Routes, Places or Calendar.
 
+The dashboard API validates the supported `past` and `offset` filters and ignores unrelated query metadata, including hosting rewrite parameters. Account identity comes exclusively from the authenticated session; query parameters cannot select another account.
+
 ## Backup and recovery
 
 - Before changing an existing environment, capture a Neon restore point within its retention window or create a restricted backup outside the repository. Run `node db/cli.mjs backup > "$backup_file"` after setting a private umask. The dump contains the Barkits schemas and their data. Keep retained backups in private persistent storage; `/tmp` is only temporary staging.

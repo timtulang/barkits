@@ -6,8 +6,7 @@ export async function account(sql, session, request, path, limits) {
     const params = new URL(request.url).searchParams;
     const past = params.get('past') ?? 'false';
     const offset = params.get('offset') ?? '0';
-    if (![...params.keys()].every(key => ['past','offset'].includes(key)) ||
-      !['true','false'].includes(past) || !/^\d+$/.test(offset) || Number(offset)>100000 || Number(offset)%50) {
+    if (!['true','false'].includes(past) || !/^\d+$/.test(offset) || Number(offset)>100000 || Number(offset)%50) {
       throw new HttpError(400, 'Choose a valid dashboard page.');
     }
     const [row] = await sql.query('select barkits.account_dashboard($1,$2,$3) as value', [session,past==='true',Number(offset)]);
