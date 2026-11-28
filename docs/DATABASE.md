@@ -76,6 +76,14 @@ Migration `0012_account_dashboard` adds a member-only active/history dashboard q
 
 The dashboard API validates the supported `past` and `offset` filters and ignores unrelated query metadata, including hosting rewrite parameters. Account identity comes exclusively from the authenticated session; query parameters cannot select another account.
 
+## Circles foundation (R2a)
+
+Migration `0013_circles` is developed against isolated PostgreSQL and remains pending on the shared live database. It adds circles and membership with a deferred owner-membership constraint. Owners can rename/delete; administrators can rename; members can read their own circles and rosters. Owners are derived from the circle record, never assigned through a client-supplied role. Only display names, IDs and circle roles appear in rosters; private profiles, locations and meetup records are not exposed.
+
+Session-bound functions provide paginated lists (50 circles), rosters (at most 100 members), idempotent creation using a caller-generated UUID, and revision-checked rename/deletion. Creation is capped at 20 owned circles per account under an account row lock. Runtime table access remains revoked. Invitations and membership/ownership changes are separate R2 slices; no device-local participants become members.
+
+Account deletion removes nonowner circle memberships. A database guard blocks deletion while the account owns circles, preserving groups and rolling back any meetup changes from the attempted account deletion. The next UI slice must expose this requirement and circle deletion before live enablement. Circle deletion removes its memberships, without deleting users or their meetups. Local verification: `db/test-circles.sql`; never run its fixtures against the shared live database.
+
 ## Backup and recovery
 
 - Before changing an existing environment, capture a Neon restore point within its retention window or create a restricted backup outside the repository. Run `node db/cli.mjs backup > "$backup_file"` after setting a private umask. The dump contains the Barkits schemas and their data. Keep retained backups in private persistent storage; `/tmp` is only temporary staging.

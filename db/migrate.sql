@@ -152,3 +152,15 @@ select not exists (
 \else
   \echo 0012_account_dashboard already applied.
 \endif
+
+select not exists (
+  select 1 from barkits_meta.schema_migrations where version = '0013_circles'
+) as apply_next
+\gset
+
+\if :apply_next
+  \ir migrations/0013_circles.sql
+  insert into barkits_meta.schema_migrations (version) values ('0013_circles');
+\else
+  \echo 0013_circles already applied.
+\endif
